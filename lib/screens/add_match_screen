@@ -1,0 +1,233 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'pick_location_screen.dart';
+import '../services/chat_service.dart';
+
+class AddMatchScreen extends StatefulWidget {
+  const AddMatchScreen({super.key});
+
+  @override
+  State<AddMatchScreen> createState() => _AddMatchScreenState();
+}
+
+class _AddMatchScreenState extends State<AddMatchScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _cityController = TextEditingController();
+  final _maxPlayersController = TextEditingController();
+  final _locationNameController = TextEditingController();
+
+  final List<String> _sportsList = [
+    'Fotbal', 'Baschet', 'Tenis', 'Volei', 'Înot', 'Alergare', 'Ciclism',
+  ];
+  String? _selectedSport;
+  DateTime? _selectedDate;
+  LatLng? _selectedCoords;
+
+  Future<void> _pickDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now().add(const Duration(days: 1)),
+      firstDate: DateTime.now(),
+      lastDate: DateTime(2100),
+    );
+    if (date != null) {
+      final time = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.now(),
+      );
+      if (time != null) {
+        setState(() {
+          _selectedDate = DateTime(
+            date.year, date.month, date.day, time.hour, time.minute,
+          );
+        });
+      }
+    }
+  }
+
+  Future<void> _pickLocation() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (context) => const PickLocationScreen()),
+    );
+    if (result != null) {
+      setState(() {
+        _selectedCoords = LatLng(result['lat'], result['lng']);
+        _locationNameController.text = result['address'];
+        _cityController.text = result['city'] ?? '';
+      });
+    }
+  }
+
+  Future<void> _submitMatch() async {
+    if (_formKey.currentState!.validate() &&
+        _selectedSport != null &&
+        _selectedDate != null &&
+        _selectedCoords != null) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+
+      final matchData = {
+        'sport': _selectedSport?.trim().toLowerCase() ?? '',
+        'location': _locationNameController.text.trim(),
+        'city': _cityController.text.trim(),
+        'date': _selectedDate,
+        'creatorID': user.uid,
+        'players': [user.uid],
+        'maxPlayers': int.parse(_maxPlayersController.text.trim()),
+        'joinRequests': [],
+        'latitude': _selectedCoords!.latitude,
+        'longitude': _selectedCoords!.longitude,
+      };
+
+      final matchRef = await FirebaseFirestore.instance
+          .collection('Matches')
+          .add(matchData);
+
+      await ChatService().createChatForMatch(
+        matchId: matchRef.id,
+        participantIds: [user.uid],
+        matchTitle: '$_selectedSport la ${_locationNameController.text.trim()}',
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Meci adăugat cu succes!')),
+      );
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const Text('Adaugă meci nou'),
+      ),
+      body: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF388E3C), Color(0xFF18FFFF), Color(0xFFEA80FC)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
+          ClipPath(
+            clipper: _WaveClipper(),
+            child: Container(
+              height: 140,
+              decoration: BoxDecoration(color: Colors.white.withOpacity(0.07)),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20.0),
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  children: [
+                    Text(
+                      'Completează detaliile pentru a organiza un nou meci.',
+                      style: GoogleFonts.poppins(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    _buildDropdown(),
+                    const SizedBox(height: 10),
+                    _buildTextField(_cityController, 'Oraș', 'Completează orașul'),
+                    const SizedBox(height: 10),
+                    _buildTextField(_locationNameController, 'Locație (nume)', 'Completează denumirea locației'),
+                    const SizedBox(height: 10),
+                    ElevatedButton.icon(
+                      onPressed: _pickLocation,
+                      icon: const Icon(Icons.map),
+                      label: Text(_selectedCoords == null
+                          ? 'Alege locația pe hartă'
+                          : 'Locație selectată: ${_selectedCoords!.latitude.toStringAsFixed(4)}, ${_selectedCoords!.longitude.toStringAsFixed(4)}'),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildTextField(_maxPlayersController, 'Număr maxim jucători', 'Minim 2 jucători', number: true),
+                    const SizedBox(height: 10),
+                    ElevatedButton.icon(
+                      onPressed: _pickDate,
+                      icon: const Icon(Icons.calendar_today),
+                      label: Text(
+                        _selectedDate == null
+                            ? 'Alege data și ora'
+                            : '${_selectedDate!.day}/${_selectedDate!.month} - ${_selectedDate!.hour}:${_selectedDate!.minute.toString().padLeft(2, '0')}',
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    ElevatedButton(
+                      onPressed: _submitMatch,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        backgroundColor: Colors.deepPurpleAccent,
+                      ),
+                      child: const Text('Salvează meciul'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDropdown() {
+    return DropdownButtonFormField<String>(
+      decoration: const InputDecoration(labelText: 'Sport'),
+      items: _sportsList.map((sport) {
+        return DropdownMenuItem(value: sport, child: Text(sport));
+      }).toList(),
+      onChanged: (val) => setState(() => _selectedSport = val),
+      validator: (val) => val == null ? 'Selectează un sport' : null,
+    );
+  }
+
+  Widget _buildTextField(TextEditingController controller, String label, String errorMsg, {bool number = false}) {
+    return TextFormField(
+      controller: controller,
+      decoration: InputDecoration(labelText: label),
+      keyboardType: number ? TextInputType.number : TextInputType.text,
+      validator: (val) {
+        if (val == null || val.isEmpty) return errorMsg;
+        if (number) {
+          final parsed = int.tryParse(val);
+          if (parsed == null || parsed < 2) return 'Minim 2 jucători';
+        }
+        return null;
+      },
+    );
+  }
+}
+
+class _WaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    var path = Path();
+    path.lineTo(0, size.height);
+    path.quadraticBezierTo(size.width / 4, size.height - 30, size.width / 2, size.height);
+    path.quadraticBezierTo(size.width * 3 / 4, size.height + 30, size.width, size.height);
+    path.lineTo(size.width, 0);
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
+}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1002767047891",
+    "project_id": "licenta-af760",
+    "storage_bucket": "licenta-af760.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1002767047891:android:80b26c0d5b2e84a8824826",
+        "android_client_info": {
+          "package_name": "com.example.first_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyxbyfF8McoVhWjZE_v-beBERXpLxA44g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

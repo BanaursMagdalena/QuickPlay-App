@@ -1,0 +1,11 @@
+name: google_place
+description: A Flutter plugin for Google Places API.
+version: 0.4.7
+homepage: https://github.com/bazrafkan/google_place
+environment:
+  sdk: ">=2.12.0 <3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^0.13.3
